@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Live Payouts Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Color Palette & Variables */
+        :root {
+            --bg-body: #F7FAFC;
+            --bg-surface: #FFFFFF;
+            --text-main: #1A1F36;
+            --text-muted: #697386;
+            --border-light: #E3E8EE;
+            --border-dark: #D3DCE6;
+            
+            /* Status Colors */
+            --success-text: #059669;
+            --success-bg: #D1FAE5;
+            --pending-text: #D97706;
+            --pending-bg: #FEF3C7;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #E5E7EB; /* Darker background outside mobile view */
+            display: flex;
+            justify-content: center;
+            color: var(--text-main);
+        }
+
+        /* Strict Mobile Constraints */
+        .app-container {
+            width: 100%;
+            max-width: 414px;
+            background-color: var(--bg-body);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            border-left: 1px solid var(--border-dark);
+            border-right: 1px solid var(--border-dark);
+            overflow: hidden;
+        }
+
+        /* Top Header */
+        .header {
+            background-color: var(--bg-surface);
+            padding: 32px 24px 20px 24px; /* Increased top padding since hamburger is removed */
+            border-bottom: 1px solid var(--border-light);
+            z-index: 10;
+        }
+
+        .header-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+        }
+
+        .header-balance {
+            font-size: 34px;
+            font-weight: 700;
+            letter-spacing: -1px;
+            color: var(--text-main);
+        }
+
+        /* List Section */
+        .feed {
+            flex: 1;
+            overflow-y: auto;
+            background-color: var(--bg-surface);
+        }
+
+        .date-divider {
+            background-color: var(--bg-body);
+            padding: 8px 24px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border-light);
+            border-top: 1px solid var(--border-light);
+        }
+
+        .date-divider:first-child {
+            border-top: none;
+        }
+
+        .tx-item {
+            display: flex;
+            align-items: center;
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--border-light);
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .tx-item:active {
+            background-color: var(--bg-body);
+        }
+
+        .tx-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            margin-right: 16px;
+            flex-shrink: 0;
+            border: 1px solid var(--border-light);
+            object-fit: cover;
+            background-color: var(--border-light); /* placeholder color before load */
+        }
+
+        .tx-info {
+            flex: 1;
+            min-width: 0; /* Prevents text overflow */
+        }
+
+        .tx-name {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .tx-time {
+            font-size: 13px;
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+
+        .tx-amount-wrap {
+            text-align: right;
+            margin-left: 12px;
+        }
+
+        .tx-amount {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .status-text {
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .status-text.pending { color: var(--pending-text); }
+        .status-text.succeeded { color: var(--text-muted); }
+
+        /* Slide-over Detail View */
+        .detail-view {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-body);
+            z-index: 20;
+            transform: translateX(100%);
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .detail-view.active {
+            transform: translateX(0);
+        }
+
+        .detail-header {
+            background-color: var(--bg-surface);
+            padding: 20px 20px;
+            border-bottom: 1px solid var(--border-light);
+            display: flex;
+            align-items: center;
+        }
+
+        .back-btn {
+            background: none;
+            border: none;
+            color: var(--text-main);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        .detail-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px 20px;
+        }
+
+        .d-amount-sec {
+            text-align: center;
+            margin-bottom: 32px;
+            background-color: var(--bg-surface);
+            padding: 32px 20px;
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+        }
+
+        .d-amount-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .d-amount-value {
+            font-size: 36px;
+            font-weight: 700;
+            letter-spacing: -1px;
+            margin-bottom: 16px;
+            color: var(--text-main);
+        }
+
+        .d-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            gap: 6px;
+        }
+
+        .d-badge.pending { background-color: var(--pending-bg); color: var(--pending-text); }
+        .d-badge.succeeded { background-color: var(--success-bg); color: var(--success-text); }
+
+        .d-badge-dot { width: 6px; height: 6px; border-radius: 50%; }
+        .d-badge.pending .d-badge-dot { background-color: var(--pending-text); }
+        .d-badge.succeeded .d-badge-dot { background-color: var(--success-text); }
+
+        /* Detail Rows */
+        .section-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: var(--text-main);
+            padding-left: 4px;
+        }
+
+        .card {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+            margin-bottom: 24px;
+            overflow: hidden;
+        }
+
+        .row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px;
+            border-bottom: 1px solid var(--border-light);
+        }
+
+        .row:last-child { border-bottom: none; }
+
+        .r-label { font-size: 14px; color: var(--text-muted); font-weight: 500; }
+        .r-value { font-size: 14px; font-weight: 600; color: var(--text-main); text-align: right; }
+        .r-value.mono { font-family: monospace; color: var(--text-muted); font-size: 13px; font-weight: 500; }
+
+        /* Timeline */
+        .timeline {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+            padding: 24px 20px;
+        }
+
+        .t-item {
+            display: flex;
+            position: relative;
+            padding-bottom: 28px;
+        }
+
+        .t-item:last-child { padding-bottom: 0; }
+
+        .t-item::before {
+            content: '';
+            position: absolute;
+            left: 15px;
+            top: 32px;
+            bottom: -4px;
+            width: 2px;
+            background-color: var(--border-light);
+        }
+
+        .t-item:last-child::before { display: none; }
+
+        .t-icon-wrap {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background-color: var(--bg-body);
+            border: 1px solid var(--border-light);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            z-index: 1;
+            margin-right: 16px;
+            flex-shrink: 0;
+            color: var(--text-muted);
+        }
+
+        .t-item.done .t-icon-wrap {
+            background-color: var(--success-bg);
+            border-color: var(--success-bg);
+            color: var(--success-text);
+        }
+
+        .t-item.active .t-icon-wrap {
+            background-color: var(--pending-bg);
+            border-color: var(--pending-bg);
+            color: var(--pending-text);
+        }
+
+        .t-icon-wrap svg { width: 16px; height: 16px; }
+
+        .t-content { padding-top: 6px; }
+        .t-content h4 { font-size: 14px; font-weight: 600; margin: 0 0 4px 0; color: var(--text-main); }
+        .t-content p { font-size: 13px; color: var(--text-muted); margin: 0; font-weight: 500; }
+
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        
+        <!-- Main Dashboard View -->
+        <div class="header">
+            <div class="header-title">Total Payouts</div>
+            <div class="header-balance">€216,450.00</div>
+        </div>
+
+        <div class="feed" id="feed-container">
+            <!-- Content injected via JS -->
+        </div>
+
+        <!-- Detail Slide-over View -->
+        <div class="detail-view" id="detail-view">
+            <div class="detail-header">
+                <button class="back-btn" onclick="closeDetail()">
+                    <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                    </svg>
+                    Back
+                </button>
+            </div>
+            <div class="detail-content">
+                
+                <div class="d-amount-sec">
+                    <div class="d-amount-label">Withdrawal Amount</div>
+                    <div class="d-amount-value" id="d-amount">€0.00</div>
+                    <div class="d-badge" id="d-badge">
+                        <div class="d-badge-dot"></div>
+                        <span id="d-status-text">Status</span>
+                    </div>
+                </div>
+
+                <div class="section-title">Transaction Details</div>
+                <div class="card">
+                    <div class="row">
+                        <span class="r-label">Beneficiary</span>
+                        <span class="r-value" id="d-name">--</span>
+                    </div>
+                    <div class="row">
+                        <span class="r-label">Bank Country</span>
+                        <span class="r-value" id="d-country">--</span>
+                    </div>
+                    <div class="row">
+                        <span class="r-label">Contact Email</span>
+                        <span class="r-value" id="d-email">--</span>
+                    </div>
+                    <div class="row">
+                        <span class="r-label">Processing Fee</span>
+                        <span class="r-value" style="color: #0E9F6E;">€2,500.00</span>
+                    </div>
+                    <div class="row">
+                        <span class="r-label">Trace ID</span>
+                        <span class="r-value mono" id="d-id">--</span>
+                    </div>
+                </div>
+
+                <div class="section-title">Transfer Timeline</div>
+                <div class="timeline" id="d-timeline">
+                    <!-- Timeline injected via JS -->
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const formatMoney = (amount) => `€${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        
+        const now = new Date();
+        const getRelativeDate = (daysAgo) => {
+            const d = new Date(now.getTime() - daysAgo * 24 * 60 * 60 * 1000);
+            return d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        };
+
+        // Complete Static Transaction List - With real Avatar API links and specific pending transaction image
+        const transactions =[
+            { group: 'Today' },
+            {
+                id: 'po_1O9YxL2eZvK9qR1',
+                name: 'Elvira Stefanova illieve',
+                country: 'Bulgaria',
+                email: 'elvira.illive@gmail.com',
+                amount: 75000.00,
+                status: 'pending',
+                time: '9:30 AM',
+                avatar: 'https://i.postimg.cc/tgGBLDPq/IMG-20260303-WA0026.jpg' // Specially requested image
+            },
+            {
+                id: 'po_9A2BxL8eZvP2mX4',
+                name: 'Klaus Weber',
+                country: 'Germany',
+                email: 'finance@weber.de',
+                amount: 14200.50,
+                status: 'succeeded',
+                time: '6:15 AM',
+                avatar: 'https://randomuser.me/api/portraits/men/32.jpg' // API placeholder
+            },
+            {
+                id: 'po_3L7NxM5bVvC1yT8',
+                name: 'Sophie Martin',
+                country: 'France',
+                email: 'smartin.tech@gmail.com',
+                amount: 2800.00,
+                status: 'succeeded',
+                time: '3:45 AM',
+                avatar: 'https://randomuser.me/api/portraits/women/44.jpg' // API placeholder
+            },
+            { group: 'Yesterday' },
+            {
+                id: 'po_8U1PxK4nBvJ9rW2',
+                name: 'Lars Jensen',
+                country: 'Denmark',
+                email: 'l.jensen@mail.dk',
+                amount: 18450.00,
+                status: 'succeeded',
+                time: '2:15 PM',
+                avatar: 'https://randomuser.me/api/portraits/men/22.jpg' // API placeholder
+            },
+            {
+                id: 'po_5M9ZxC2eNvQ4kL7',
+                name: 'Matteo Rossi',
+                country: 'Italy',
+                email: 'm.rossi@outlook.it',
+                amount: 950.00,
+                status: 'succeeded',
+                time: '9:45 AM',
+                avatar: 'https://randomuser.me/api/portraits/men/65.jpg' // API placeholder
+            },
+            { group: 'February 28, 2026' },
+            {
+                id: 'po_2N8YxV7mBvH1pQ3',
+                name: 'Elena Popa',
+                country: 'Romania',
+                email: 'elena.p@yahoo.ro',
+                amount: 5100.00,
+                status: 'succeeded',
+                time: '11:30 AM',
+                avatar: 'https://randomuser.me/api/portraits/women/68.jpg' // API placeholder
+            },
+            {
+                id: 'po_7B4VxL9eMvR2wZ6',
+                name: 'Carlos Silva',
+                country: 'Portugal',
+                email: 'carlos.silva@sapo.pt',
+                amount: 12400.00,
+                status: 'succeeded',
+                time: '8:10 AM',
+                avatar: 'https://randomuser.me/api/portraits/men/88.jpg' // API placeholder
+            }
+        ];
+
+        const feedContainer = document.getElementById('feed-container');
+
+        // Render Feed
+        function renderList() {
+            feedContainer.innerHTML = '';
+            transactions.forEach(item => {
+                if (item.group) {
+                    const divider = document.createElement('div');
+                    divider.className = 'date-divider';
+                    divider.textContent = item.group;
+                    feedContainer.appendChild(divider);
+                    return;
+                }
+
+                const el = document.createElement('div');
+                el.className = 'tx-item';
+                el.onclick = () => openDetail(item.id);
+                
+                const statusClass = item.status === 'pending' ? 'pending' : 'succeeded';
+                const statusText = item.status === 'pending' ? 'Pending' : 'Succeeded';
+
+                // Real image rendering
+                el.innerHTML = `
+                    <img src="${item.avatar}" class="tx-icon" alt="${item.name}">
+                    <div class="tx-info">
+                        <div class="tx-name">${item.name}</div>
+                        <div class="tx-time">${item.time}</div>
+                    </div>
+                    <div class="tx-amount-wrap">
+                        <div class="tx-amount">${formatMoney(item.amount)}</div>
+                        <div class="status-text ${statusClass}">${statusText}</div>
+                    </div>
+                `;
+                feedContainer.appendChild(el);
+            });
+        }
+
+        // SVG Icons
+        const iconBank = `<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11m16-11v11M8 14v3m4-3v3m4-3v3" /></svg>`;
+        const iconCheck = `<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>`;
+        const iconClock = `<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`;
+
+        // Open View
+        function openDetail(id) {
+            const tx = transactions.find(t => t.id === id);
+            if (!tx) return;
+
+            document.getElementById('d-amount').textContent = formatMoney(tx.amount);
+            document.getElementById('d-name').textContent = tx.name;
+            document.getElementById('d-country').textContent = tx.country;
+            document.getElementById('d-email').textContent = tx.email;
+            document.getElementById('d-id').textContent = tx.id;
+
+            const badge = document.getElementById('d-badge');
+            const statusText = document.getElementById('d-status-text');
+            badge.className = `d-badge ${tx.status}`;
+            statusText.textContent = tx.status === 'pending' ? 'Pending processing' : 'Successfully paid out';
+
+            const timelineContainer = document.getElementById('d-timeline');
+            let timelineHTML = '';
+
+            if (tx.status === 'pending') {
+                const arrivalText = getRelativeDate(-2); // Arrives 2 days from now
+                timelineHTML = `
+                    <div class="t-item done">
+                        <div class="t-icon-wrap">${iconCheck}</div>
+                        <div class="t-content">
+                            <h4>Withdrawal initiated</h4>
+                            <p>Today, ${tx.time}</p>
+                        </div>
+                    </div>
+                    <div class="t-item active">
+                        <div class="t-icon-wrap">${iconBank}</div>
+                        <div class="t-content">
+                            <h4>Processing by partner bank</h4>
+                            <p>Verifying destination account</p>
+                        </div>
+                    </div>
+                    <div class="t-item">
+                        <div class="t-icon-wrap">${iconClock}</div>
+                        <div class="t-content">
+                            <h4>Estimated arrival</h4>
+                            <p>Expected by ${arrivalText}</p>
+                        </div>
+                    </div>
+                `;
+            } else {
+                timelineHTML = `
+                    <div class="t-item done">
+                        <div class="t-icon-wrap">${iconCheck}</div>
+                        <div class="t-content">
+                            <h4>Withdrawal initiated</h4>
+                            <p>Processed automatically</p>
+                        </div>
+                    </div>
+                    <div class="t-item done">
+                        <div class="t-icon-wrap">${iconCheck}</div>
+                        <div class="t-content">
+                            <h4>Bank confirmation</h4>
+                            <p>Accepted by receiving bank</p>
+                        </div>
+                    </div>
+                    <div class="t-item done">
+                        <div class="t-icon-wrap">${iconCheck}</div>
+                        <div class="t-content">
+                            <h4>Funds available</h4>
+                            <p>Successfully settled in account</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            timelineContainer.innerHTML = timelineHTML;
+            document.getElementById('detail-view').classList.add('active');
+        }
+
+        function closeDetail() {
+            document.getElementById('detail-view').classList.remove('active');
+        }
+
+        // Init
+        renderList();
+    </script>
+
+</body>
+</html>
